@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+mangum
+faker
+pymysql
+psycopg2-binary
+boto3
+python-dotenv
+argon2-cffi
+PyJWT
+pillow
+python-multipart

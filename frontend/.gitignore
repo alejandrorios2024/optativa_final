@@ -1,0 +1,4 @@
+venv/
+.env
+.nicegui/
+__pycache__/

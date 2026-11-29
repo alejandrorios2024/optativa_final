@@ -1,0 +1,7 @@
+venv/
+.env*
+!.env.example
+package/
+deploy.zip
+__pycache__/
+uploads/
