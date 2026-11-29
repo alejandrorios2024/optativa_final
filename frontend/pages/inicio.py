@@ -1,16 +1,16 @@
 from nicegui import app, ui
 
 from components.campos import campo_entero, leer_entero
-from components.tarjeta_producto import estado_vacio, tarjeta_producto
-from core.ajustes import FUENTE_CATALOGO, LIMITE_POR_PAGINA
+from components.tarjeta_anuncio import tarjeta_anuncio
+from components.tarjeta_producto import estado_vacio
+from core.ajustes import LIMITE_POR_PAGINA
 from core.api_client import mensaje_error, solicitar
+from core.catalogos import CATEGORIAS
 from core.theme import aplicar_tema
 from core.validadores import busqueda_valida
+from services import mensajes_service as msg
 
-CATEGORIAS = [
-    "Electrónica", "Electrodomésticos", "Ropa y Accesorios", "Hogar",
-    "Deportes", "Juguetes", "Libros", "Belleza y Salud",
-]
+CATEGORIAS_FILTRO = CATEGORIAS + ["Vehículos", "Propiedades"]
 
 
 @ui.page("/")
@@ -22,20 +22,31 @@ async def pagina_inicio():
         return
 
     estado = {"pagina": 1, "hay_mas": False}
+    _, sin_leer = await msg.resumen(token)
 
     def salir():
         app.storage.user.clear()
         ui.navigate.to("/login")
 
     # ---------- Encabezado ----------
-    with ui.header().classes("items-center justify-between bg-primary px-6 shadow-md"):
-        with ui.row().classes("items-center gap-2"):
+    with ui.header().classes(
+        "items-center justify-between bg-primary px-6 shadow-md flex-nowrap"
+    ):
+        with ui.row().classes("items-center gap-2 flex-nowrap"):
             ui.icon("storefront", size="28px")
             ui.label("Marketplace").classes("text-xl font-bold")
-        with ui.row().classes("items-center gap-3"):
+        with ui.row().classes("items-center gap-3 flex-nowrap"):
             ui.icon("account_circle", size="24px")
-            ui.label(app.storage.user.get("nombre", "")).classes("text-sm")
-            ui.button("Vender", icon="sell", on_click=lambda: ui.navigate.to("/vender")).props("flat no-caps color=white")
+            ui.label(app.storage.user.get("nombre", "")).classes("text-sm gt-xs")
+            with ui.button(
+                "Mensajes", icon="chat",
+                on_click=lambda: ui.navigate.to("/vender?s=bandeja"),
+            ).props("flat no-caps color=white"):
+                if sin_leer:
+                    ui.badge(str(sin_leer), color="red").props("floating")
+            ui.button(
+                "Vender", icon="sell", on_click=lambda: ui.navigate.to("/vender")
+            ).props("flat no-caps color=white")
             ui.button("Salir", icon="logout", on_click=salir).props("flat no-caps color=white")
 
     # ---------- Lógica ----------
@@ -49,13 +60,17 @@ async def pagina_inicio():
                     "cloud_off",
                 )
             elif not productos:
-                estado_vacio()
+                estado_vacio(
+                    "Aún no hay publicaciones",
+                    "Prueba con otros filtros o publica algo con el botón Vender.",
+                    "search_off",
+                )
             else:
                 with ui.element("div").classes(
-                    "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full"
+                    "grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 w-full"
                 ):
                     for p in productos:
-                        tarjeta_producto(p)
+                        tarjeta_anuncio(p)
 
     def actualizar_paginacion():
         pagina_label.text = f"Página {estado['pagina']}"
@@ -71,8 +86,8 @@ async def pagina_inicio():
             ui.notify("El precio mínimo no puede ser mayor al máximo", type="warning")
             return
 
-        params = {"db": FUENTE_CATALOGO, "pagina": numero, "limite": LIMITE_POR_PAGINA}
-        if categoria.value in CATEGORIAS:
+        params = {"pagina": numero, "limite": LIMITE_POR_PAGINA}
+        if categoria.value in CATEGORIAS_FILTRO:
             params["categoria"] = categoria.value
         texto = (busqueda.value or "").strip()
         if texto:
@@ -85,7 +100,7 @@ async def pagina_inicio():
         boton_buscar.disable()
         cargando.set_visibility(True)
         try:
-            codigo, datos = await solicitar("GET", "/products", params=params, token=token)
+            codigo, datos = await solicitar("GET", "/publicaciones", params=params, token=token)
         finally:
             boton_buscar.enable()
             cargando.set_visibility(False)
@@ -122,7 +137,7 @@ async def pagina_inicio():
                     validation={"Solo letras, números y espacios (2 a 50)": busqueda_valida},
                 ).props("outlined dense clearable maxlength=50").classes("w-64")
                 categoria = ui.select(
-                    CATEGORIAS, label="Categoría", value=None, clearable=True
+                    CATEGORIAS_FILTRO, label="Categoría", value=None, clearable=True
                 ).props("outlined dense").classes("w-56")
                 pmin = campo_entero("Precio mín.").props('prefix="$"')
                 pmax = campo_entero("Precio máx.").props('prefix="$"')

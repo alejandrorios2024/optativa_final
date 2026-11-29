@@ -34,11 +34,15 @@ def hoja_crear_publicacion():
     return dialogo
 
 
-def tarjeta_dato(valor, etiqueta, icono=None, sub=None, estrella=False):
+def tarjeta_dato(valor, etiqueta, icono=None, sub=None, estrella=False, on_click=None):
     """Tarjeta de Resumen / Rendimiento: 2 por fila en celular, flexibles en PC."""
-    with ui.card().props("flat bordered").classes(
+    tarjeta = ui.card().props("flat bordered").classes(
         "w-[calc(50%-0.375rem)] md:w-auto md:grow md:basis-48 rounded-xl p-3 gap-0"
-    ):
+        + (" cursor-pointer hover:bg-gray-50" if on_click else "")
+    )
+    if on_click:
+        tarjeta.on("click", on_click)
+    with tarjeta:
         with ui.row().classes("w-full items-start justify-between flex-nowrap"):
             with ui.row().classes("items-center gap-1 flex-nowrap"):
                 ui.label(str(valor)).classes("text-4xl font-bold")

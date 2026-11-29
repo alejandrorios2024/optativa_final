@@ -117,3 +117,53 @@ class Propiedad(Base):
 PublicacionIn = Annotated[
     Union[Articulo, Vehiculo, Propiedad], Field(discriminator="tipo")
 ]
+
+
+# ---------- Catálogo público ----------
+from app.schemas import BUSQUEDA_RE  # noqa: E402
+
+CategoriaCatalogo = Literal[
+    "Electrónica", "Electrodomésticos", "Ropa y Accesorios", "Hogar",
+    "Deportes", "Juguetes", "Libros", "Belleza y Salud",
+    "Vehículos", "Propiedades",
+]
+_ENTERO_RE = re.compile(r"^\d{1,9}$", re.ASCII)
+
+
+class FiltrosCatalogo(Estricto):
+    categoria: Optional[CategoriaCatalogo] = None
+    q: Optional[str] = None
+    precio_min: Optional[int] = Field(None, ge=0, le=100_000_000)
+    precio_max: Optional[int] = Field(None, ge=0, le=100_000_000)
+    pagina: int = Field(1, ge=1, le=2000)
+    limite: int = Field(20, ge=1, le=100)
+
+    @field_validator("precio_min", "precio_max", "pagina", "limite", mode="before")
+    @classmethod
+    def _solo_enteros(cls, v):
+        if v is None:
+            return v
+        if isinstance(v, bool):
+            raise ValueError("Debe ser un entero")
+        if isinstance(v, int):
+            return v
+        if isinstance(v, str) and _ENTERO_RE.fullmatch(v):
+            return int(v)
+        raise ValueError("Debe ser un entero")
+
+    @field_validator("q")
+    @classmethod
+    def _busqueda(cls, v):
+        if v is not None and not BUSQUEDA_RE.fullmatch(v):
+            raise ValueError("Búsqueda no válida")
+        return v
+
+    @model_validator(mode="after")
+    def _rango(self):
+        if (
+            self.precio_min is not None
+            and self.precio_max is not None
+            and self.precio_min > self.precio_max
+        ):
+            raise ValueError("Rango de precio inválido")
+        return self

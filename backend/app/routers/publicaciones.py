@@ -2,10 +2,11 @@ import uuid
 from typing import Annotated
 
 from fastapi import (
-    APIRouter, Depends, File, HTTPException, Path, Request, Response, UploadFile,
+    APIRouter, Depends, File, HTTPException, Path, Query, Request, Response,
+    UploadFile,
 )
 
-from app.schemas_publicaciones import PublicacionIn
+from app.schemas_publicaciones import FiltrosCatalogo, PublicacionIn
 from app.security import usuario_actual
 from app.services import almacenamiento, imagenes
 from app.services import publicaciones as servicio
@@ -83,3 +84,22 @@ def borrar(
     if not servicio.eliminar(usuario, pub_id):
         raise HTTPException(status_code=404, detail="No encontrada")
     return Response(status_code=204)
+
+
+@router.get("")
+def catalogo(
+    f: Annotated[FiltrosCatalogo, Query()],
+    usuario: int = Depends(usuario_actual),
+):
+    return {"pagina": f.pagina, "resultados": servicio.listar_publicas(f)}
+
+
+@router.get("/{pub_id}")
+def detalle(
+    pub_id: Annotated[int, Path(ge=1, le=9_000_000_000_000_000_000)],
+    usuario: int = Depends(usuario_actual),
+):
+    datos = servicio.detalle_publicacion(pub_id, usuario)
+    if datos is None:
+        raise HTTPException(status_code=404, detail="No encontrada")
+    return datos

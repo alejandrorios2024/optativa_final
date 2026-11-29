@@ -1,5 +1,6 @@
 from nicegui import ui
 
+from components.chat import fila_conversacion
 from components.tarjeta_producto import estado_vacio
 from components.tarjetas_vender import (
     hoja_crear_publicacion,
@@ -8,7 +9,8 @@ from components.tarjetas_vender import (
 )
 from core.api_client import mensaje_error
 from core.sesion import cerrar_sesion, token_actual
-from core.tema_vender import aplicar_tema_vender
+from core.tema_vender import BARRA, aplicar_tema_vender
+from services import mensajes_service as msg
 from services import publicaciones_service as api
 
 CHIPS = {
@@ -16,7 +18,6 @@ CHIPS = {
     "publicaciones": "Tus publicaciones",
     "avisos": "Avisos",
 }
-_BARRA = "background:#ffffff !important; color:#000000 !important"
 
 
 @ui.page("/vender")
@@ -32,7 +33,7 @@ async def pagina_vender():
 
     with ui.header().classes(
         "shadow-sm items-center justify-between flex-nowrap px-2"
-    ).style(_BARRA):
+    ).style(BARRA):
         ui.button(icon="arrow_back_ios_new", on_click=lambda: ui.navigate.to("/")).props(
             "flat round color=black"
         )
@@ -65,11 +66,12 @@ async def pagina_vender():
         if codigo == 401:
             cerrar_sesion()
             return
+        por_responder = await msg.por_responder(token)
         contenido.clear()
         with contenido:
             ui.label("Resumen").classes("text-2xl font-bold")
             with ui.row().classes("w-full flex-wrap gap-3"):
-                tarjeta_dato(0, "Chats para responder", "chat_bubble_outline")
+                tarjeta_dato(por_responder, "Chats para responder", "chat_bubble_outline")
                 tarjeta_dato(
                     activas,
                     "Publicación activa" if activas == 1 else "Publicaciones activas",
@@ -82,6 +84,26 @@ async def pagina_vender():
                 tarjeta_dato(0, "Calificación como vendedor", sub="0 calificaciones",
                              estrella=True)
                 tarjeta_dato(0, "Nuevos seguidores", sub="Últimos 7 días")
+
+    async def pintar_bandeja():
+        codigo, lista = await msg.conversaciones(token)
+        if codigo == 401:
+            cerrar_sesion()
+            return
+        contenido.clear()
+        with contenido:
+            ui.label("Bandeja de entrada").classes("text-2xl font-bold")
+            if codigo != 200:
+                estado_vacio("No se pudieron cargar tus mensajes",
+                             "Intenta de nuevo en unos momentos.", "cloud_off")
+            elif not lista:
+                estado_vacio("Aún no tienes mensajes",
+                             "Cuando alguien te escriba sobre una publicación, aparecerá aquí.",
+                             "chat_bubble_outline")
+            else:
+                with ui.column().classes("w-full gap-2"):
+                    for c in lista:
+                        fila_conversacion(c)
 
     async def confirmar_borrado(p: dict):
         with ui.dialog() as d, ui.card().classes("w-full max-w-sm gap-3"):
@@ -134,6 +156,8 @@ async def pagina_vender():
         seccion = estado["seccion"]
         if seccion == "publicaciones":
             await pintar_publicaciones()
+        elif seccion == "bandeja":
+            await pintar_bandeja()
         elif seccion in CHIPS:
             pintar_proximamente(CHIPS[seccion])
         else:

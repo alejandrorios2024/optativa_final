@@ -139,3 +139,72 @@ def eliminar(user_id: int, pub_id: int) -> bool:
         fila = cur.fetchone()
         conn.commit()
     return fila is not None
+
+
+def _escapar_like(texto: str) -> str:
+    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def listar_publicas(f):
+    """Catálogo: publicaciones activas de todas las cuentas.
+
+    TODO (lógica de negocio): cuando se defina el diseño final, esta lectura puede
+    pasar a DynamoDB. Hoy lee de PostgreSQL. Solo hay fragmentos fijos de SQL;
+    todo valor del usuario va como parámetro.
+    """
+    donde, params = ["p.activa"], []
+    if f.categoria:
+        donde.append("p.categoria = %s")
+        params.append(f.categoria)
+    if f.q:
+        donde.append("LOWER(p.titulo) LIKE %s")
+        params.append(f"%{_escapar_like(f.q.lower())}%")
+    if f.precio_min is not None:
+        donde.append("p.precio >= %s")
+        params.append(f.precio_min)
+    if f.precio_max is not None:
+        donde.append("p.precio <= %s")
+        params.append(f.precio_max)
+
+    sql = (
+        "SELECT p.id, p.tipo, p.titulo, p.precio, p.categoria, p.estado, "
+        "p.ciudad, p.codigo_postal, p.creado_en, u.nombre AS vendedor, "
+        "(SELECT fo.nombre FROM fotos fo WHERE fo.publicacion_id = p.id "
+        " ORDER BY fo.orden LIMIT 1) AS foto "
+        "FROM publicaciones p JOIN users u ON u.id = p.user_id "
+        "WHERE " + " AND ".join(donde) +
+        " ORDER BY p.creado_en DESC, p.id DESC LIMIT %s OFFSET %s"
+    )
+    params += [f.limite, (f.pagina - 1) * f.limite]
+
+    with pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(sql, params)
+        return cur.fetchall()
+
+
+def detalle_publicacion(pub_id: int, user_id: int):
+    """Detalle de una publicación activa (no expone el id ni los datos de contacto del dueño)."""
+    with pg_conn() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT p.id, p.user_id, p.tipo, p.titulo, p.precio, p.categoria, p.estado, "
+            "p.descripcion, p.ciudad, p.codigo_postal, p.detalles, p.creado_en, "
+            "u.nombre AS vendedor "
+            "FROM publicaciones p JOIN users u ON u.id = p.user_id "
+            "WHERE p.id = %s AND p.activa",
+            (pub_id,),
+        )
+        fila = cur.fetchone()
+        if not fila:
+            return None
+        cur.execute(
+            "SELECT nombre FROM fotos WHERE publicacion_id = %s ORDER BY orden", (pub_id,)
+        )
+        fotos = [r["nombre"] for r in cur.fetchall()]
+    datos = dict(fila)
+    detalles = dict(datos.get("detalles") or {})
+    detalles.pop("respuesta_automatica", None)
+    es_mia = datos.pop("user_id") == user_id
+    datos.update(detalles=detalles, fotos=fotos, es_mia=es_mia)
+    return datos

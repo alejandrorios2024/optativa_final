@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 
 from app.config import ES_PROD
-from app.routers import auth, products, publicaciones
+from app.routers import auth, mensajes, products, publicaciones
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("marketplace")
@@ -55,5 +55,6 @@ def salud():
 app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(publicaciones.router)
+app.include_router(mensajes.router)
 
 handler = Mangum(app, lifespan="off")

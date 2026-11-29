@@ -8,6 +8,8 @@ import pages.inicio              # noqa: F401
 import pages.login               # noqa: F401
 import pages.registro            # noqa: F401
 import pages.vender              # noqa: F401
+import pages.anuncio             # noqa: F401
+import pages.chat                # noqa: F401
 import pages.publicar_articulo   # noqa: F401
 import pages.publicar_vehiculo   # noqa: F401
 import pages.publicar_propiedad  # noqa: F401
