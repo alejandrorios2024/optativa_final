@@ -3,11 +3,13 @@ from decimal import Decimal
 from typing import Annotated
 
 from boto3.dynamodb.conditions import Attr
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.db import TABLE, get_dynamo, mysql_conn, pg_conn
 from app.schemas import FiltrosProductos
+from app.schemas_productos import ProductoIn
 from app.security import usuario_actual
+from app.services import productos_sync
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -95,3 +97,11 @@ def listar(
         "pagina": f.pagina,
         "resultados": datos,
     }
+
+
+@router.post("", status_code=201)
+def crear(datos: ProductoIn, usuario: int = Depends(usuario_actual)):
+    try:
+        return productos_sync.crear_producto(usuario, datos)
+    except productos_sync.SincronizacionFallida:
+        raise HTTPException(status_code=502, detail="No se pudo guardar en todas las bases")
